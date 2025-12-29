@@ -1,0 +1,432 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<title>YKS DENEME SINAVI</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<style>
+body { margin: 0; font-family: 'Segoe UI', sans-serif; background: linear-gradient(120deg, #1e3c72, #2a5298); color: #333; }
+.exam-container { max-width: 900px; margin: 20px auto; background: #fff; border-radius: 12px; padding: 20px; box-shadow: 0 10px 30px rgba(0,0,0,0.3); }
+.header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; margin-bottom: 20px; }
+.title { font-size: 24px; font-weight: bold; color: #1e3c72; }
+.timer { font-size: 20px; font-weight: bold; color: #d63031; }
+.progress-bar { width: 100%; background: #dfe6e9; border-radius: 12px; overflow: hidden; margin-bottom: 20px; }
+.progress { height: 12px; width: 0; background: #1e3c72; transition: width 0.3s; }
+.question { font-size: 18px; margin-bottom: 10px; line-height: 1.6; }
+.options label { display: block; background: #f1f3f6; padding: 12px; border-radius: 8px; margin-bottom: 10px; cursor: pointer; transition: 0.2s; }
+.options label:hover { background: #dfe6e9; }
+.options input { margin-right: 10px; }
+.btn { margin-top: 20px; padding: 12px 25px; font-size: 16px; background: #1e3c72; color: #fff; border: none; border-radius: 8px; cursor: pointer; }
+.btn:hover { background: #16335f; }
+.result { text-align: center; }
+.result h2 { color: #1e3c72; font-size: 28px; }
+.score-box { margin: 20px auto; padding: 20px; max-width: 400px; border-radius: 12px; background: linear-gradient(120deg, #74b9ff, #0984e3); color: #fff; font-size: 20px; font-weight: bold; }
+.score-box .score { font-size: 48px; margin-top: 10px; }
+.result table { width: 100%; border-collapse: collapse; margin-top: 20px; }
+.result table, th, td { border: 1px solid #ccc; }
+.result th, td { padding: 10px; text-align: center; }
+.correct { background-color: #2ecc71; color: #fff; font-weight: bold; }
+.wrong { background-color: #e74c3c; color: #fff; font-weight: bold; }
+.empty { background-color: #95a5a6; color: #fff; font-weight: bold; }
+.explanation { margin-top: 10px; padding: 10px; background:#dfe6e9; border-radius:8px; }
+.question-numbers { margin-top: 20px; text-align: center; flex-wrap: wrap; }
+.question-numbers button { margin: 3px; width: 35px; height: 35px; border-radius: 50%; border: none; cursor: pointer; background: #b2bec3; transition: 0.2s; }
+.question-numbers button.current { background: #0984e3; color: #fff; }
+.question-numbers button:hover { opacity: 0.8; }
+.mode-selection { text-align:center; margin-top:30px; }
+.mode-selection button { margin:10px; padding:15px 30px; font-size:18px; }
+
+/* Monitoring Panel Styles */
+.monitoring-panel { position: fixed; top: 10px; right: 10px; background: rgba(255,255,255,0.95); padding: 15px; border-radius: 10px; box-shadow: 0 5px 15px rgba(0,0,0,0.3); max-width: 300px; z-index: 1000; font-size: 13px; }
+.monitoring-panel h3 { margin: 0 0 10px 0; color: #1e3c72; font-size: 16px; border-bottom: 2px solid #1e3c72; padding-bottom: 5px; }
+.monitoring-panel .stat { display: flex; justify-content: space-between; margin: 5px 0; padding: 5px; background: #f1f3f6; border-radius: 5px; }
+.monitoring-panel .stat-label { font-weight: bold; color: #555; }
+.monitoring-panel .stat-value { color: #0984e3; font-weight: bold; }
+.monitoring-panel .warning { color: #e74c3c; font-weight: bold; }
+.monitoring-panel .toggle { cursor: pointer; text-align: center; padding: 5px; background: #1e3c72; color: white; border-radius: 5px; margin-top: 10px; }
+.monitoring-panel .toggle:hover { background: #16335f; }
+.monitoring-minimized { width: 50px; height: 50px; padding: 10px; }
+.monitoring-minimized h3 { display: none; }
+.monitoring-minimized .stat { display: none; }
+.monitoring-minimized .toggle::before { content: '📊'; font-size: 24px; }
+
+/* Alert Styles */
+.alert-overlay { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.7); z-index: 2000; display: none; align-items: center; justify-content: center; }
+.alert-box { background: white; padding: 30px; border-radius: 15px; max-width: 400px; text-align: center; box-shadow: 0 10px 30px rgba(0,0,0,0.5); }
+.alert-box h2 { color: #e74c3c; margin-top: 0; }
+.alert-box button { margin: 10px 5px; padding: 10px 20px; }
+
+@media screen and (max-width: 600px) { 
+    .header { flex-direction: column; align-items: flex-start; } 
+    .btn { width: 100%; margin-top: 10px; } 
+    .options label { font-size: 16px; }
+    .monitoring-panel { position: static; margin: 10px auto; max-width: 100%; }
+}
+</style>
+</head>
+<body>
+
+<!-- Monitoring Panel -->
+<div class="monitoring-panel" id="monitoringPanel">
+    <h3>🔍 Sınav İzleme Paneli</h3>
+    <div class="stat">
+        <span class="stat-label">Toplam Süre:</span>
+        <span class="stat-value" id="totalTime">0:00</span>
+    </div>
+    <div class="stat">
+        <span class="stat-label">Soru Başına Ort.:</span>
+        <span class="stat-value" id="avgTime">0 sn</span>
+    </div>
+    <div class="stat">
+        <span class="stat-label">Cevaplanan:</span>
+        <span class="stat-value" id="answeredCount">0/50</span>
+    </div>
+    <div class="stat">
+        <span class="stat-label">Değiştirme:</span>
+        <span class="stat-value" id="changeCount">0</span>
+    </div>
+    <div class="stat">
+        <span class="stat-label">Sekme Değiştirme:</span>
+        <span class="stat-value warning" id="tabSwitchCount">0</span>
+    </div>
+    <div class="stat">
+        <span class="stat-label">Tam Ekran:</span>
+        <span class="stat-value" id="fullscreenStatus">❌</span>
+    </div>
+    <div class="stat">
+        <span class="stat-label">Durum:</span>
+        <span class="stat-value" id="examStatus">Başlamadı</span>
+    </div>
+    <div class="toggle" onclick="toggleMonitoring()">Küçült</div>
+</div>
+
+<!-- Alert Overlay -->
+<div class="alert-overlay" id="alertOverlay">
+    <div class="alert-box">
+        <h2>⚠️ Uyarı!</h2>
+        <p id="alertMessage"></p>
+        <button class="btn" onclick="closeAlert()">Tamam</button>
+    </div>
+</div>
+
+<div class="exam-container" id="modeSelectionContainer">
+    <div class="title">YKS DENEME SINAVI</div>
+    <div class="mode-selection">
+        <p>Mod Seçiniz:</p>
+        <button onclick="startExam('exam')">Sınav Modu</button>
+        <button onclick="startExam('learning')">Öğrenme Modu</button>
+    </div>
+</div>
+
+<div class="exam-container" id="examContainer" style="display:none;">
+    <div class="header">
+        <div class="title">YKS DENEME SINAVI</div>
+        <div class="timer">⏱ <span id="time">30</span> sn</div>
+    </div>
+
+    <div class="progress-bar">
+        <div class="progress" id="progress"></div>
+    </div>
+
+    <div id="quiz">
+        <div class="question" id="question"></div>
+        <div class="options" id="options"></div>
+        <div class="explanation" id="explanation" style="display:none;"></div>
+        <div style="margin-top: 20px;">
+            <button class="btn" onclick="prevQuestion()" style="margin-right:10px;">Önceki Soru</button>
+            <button class="btn" onclick="nextQuestion()">Sonraki Soru</button>
+            <button class="btn" id="checkBtn" onclick="checkAnswer()" style="display:none; margin-left:10px;">Cevabı Kontrol Et</button>
+            <button class="btn" style="background:#d63031; margin-left:10px;" onclick="confirmFinish()">Sınavı Bitir</button>
+        </div>
+    </div>
+
+    <div class="question-numbers" id="questionNumbers"></div>
+    <div id="result" class="result"></div>
+</div>
+
+<script>
+let mode = "exam";
+const questions = [
+    { q: "Aşağıdakilerden hangisi sözcükte anlamla ilgilidir?", options: ["A) Cümlede vurgu","B) Eş anlamlılık","C) Yüklemin türü","D) Cümlenin öğeleri","E) Hepsi"], correct: 1, explanation:"Eş anlamlılık sözcükte anlamla ilgilidir." },
+    { q: "x + 3 = 11 denklemine göre x kaçtır?", options: ["A) 5","B) 6","C) 7","D) 8","E) 9"], correct: 3, explanation:"x + 3 = 11 ise x = 8 olmalıdır." },
+    { q: "Dünya'nın kendi ekseni etrafında dönmesi sonucu aşağıdakilerden hangisi oluşur?", options: ["A) Mevsimler","B) Gece ve gündüz","C) Yıl","D) Ay tutulması","E) Güneş tutulması"], correct: 1, explanation:"Dünya kendi ekseni etrafında döndüğü için gece ve gündüz oluşur." }
+];
+while (questions.length < 50) { questions.push({...questions[questions.length % 3]}); }
+
+let current = 0;
+let timeLeft = 30;
+let timer;
+let answers = Array(questions.length).fill(null);
+
+// Monitoring Variables
+let monitoring = {
+    examStartTime: null,
+    questionStartTimes: [],
+    questionTimes: [],
+    answerChanges: 0,
+    tabSwitches: 0,
+    isFullscreen: false,
+    totalElapsedTime: 0,
+    intervalTimer: null,
+    previousAnswers: Array(questions.length).fill(null)
+};
+
+function startExam(selectedMode){
+    mode = selectedMode;
+    document.getElementById("modeSelectionContainer").style.display="none";
+    document.getElementById("examContainer").style.display="block";
+    if(mode==="learning"){ document.getElementById("checkBtn").style.display="inline-block"; }
+    
+    // Initialize monitoring
+    monitoring.examStartTime = Date.now();
+    monitoring.questionStartTimes = Array(questions.length).fill(null);
+    monitoring.questionStartTimes[0] = Date.now();
+    updateMonitoringDisplay();
+    document.getElementById("examStatus").textContent = "Devam Ediyor";
+    
+    // Start monitoring interval
+    monitoring.intervalTimer = setInterval(updateTotalTime, 1000);
+    
+    // Add visibility change listener
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    
+    // Fullscreen listeners
+    document.addEventListener('fullscreenchange', handleFullscreenChange);
+    document.addEventListener('webkitfullscreenchange', handleFullscreenChange);
+    
+    createQuestionNumbers();
+    loadQuestion();
+}
+
+function handleVisibilityChange() {
+    if (document.hidden) {
+        monitoring.tabSwitches++;
+        updateMonitoringDisplay();
+        if (mode === "exam" && monitoring.tabSwitches >= 3) {
+            showAlert("⚠️ DİKKAT! Sınavdan çok fazla çıktınız. Bu durum kayıt altına alınmıştır.");
+        }
+    }
+}
+
+function handleFullscreenChange() {
+    monitoring.isFullscreen = !!(document.fullscreenElement || document.webkitFullscreenElement);
+    updateMonitoringDisplay();
+}
+
+function updateTotalTime() {
+    if (!monitoring.examStartTime) return;
+    monitoring.totalElapsedTime = Math.floor((Date.now() - monitoring.examStartTime) / 1000);
+    const mins = Math.floor(monitoring.totalElapsedTime / 60);
+    const secs = monitoring.totalElapsedTime % 60;
+    document.getElementById("totalTime").textContent = `${mins}:${secs.toString().padStart(2, '0')}`;
+    
+    // Calculate average time
+    const answeredCount = answers.filter(a => a !== null).length;
+    if (answeredCount > 0) {
+        const avgSeconds = Math.floor(monitoring.totalElapsedTime / answeredCount);
+        document.getElementById("avgTime").textContent = `${avgSeconds} sn`;
+    }
+}
+
+function updateMonitoringDisplay() {
+    const answeredCount = answers.filter(a => a !== null).length;
+    document.getElementById("answeredCount").textContent = `${answeredCount}/50`;
+    document.getElementById("changeCount").textContent = monitoring.answerChanges;
+    document.getElementById("tabSwitchCount").textContent = monitoring.tabSwitches;
+    document.getElementById("fullscreenStatus").textContent = monitoring.isFullscreen ? "✅" : "❌";
+    
+    // Warning color for excessive tab switches
+    const tabElement = document.getElementById("tabSwitchCount");
+    if (monitoring.tabSwitches >= 3) {
+        tabElement.classList.add("warning");
+    }
+}
+
+function showAlert(message) {
+    document.getElementById("alertMessage").textContent = message;
+    document.getElementById("alertOverlay").style.display = "flex";
+}
+
+function closeAlert() {
+    document.getElementById("alertOverlay").style.display = "none";
+}
+
+function toggleMonitoring() {
+    const panel = document.getElementById("monitoringPanel");
+    panel.classList.toggle("monitoring-minimized");
+}
+
+function startTimer() {
+    clearInterval(timer);
+    timeLeft = 30;
+    const timeEl = document.getElementById("time");
+    timeEl.innerText = timeLeft;
+    timer = setInterval(() => {
+        timeLeft--;
+        timeEl.innerText = timeLeft;
+        if(timeLeft <=10) { timeEl.style.color = "red"; } else { timeEl.style.color = "#d63031"; }
+        if(timeLeft === 0) nextQuestion();
+    }, 1000);
+}
+
+function loadQuestion(index = current) {
+    // Save time spent on previous question
+    if (monitoring.questionStartTimes[current]) {
+        const timeSpent = (Date.now() - monitoring.questionStartTimes[current]) / 1000;
+        monitoring.questionTimes[current] = timeSpent;
+    }
+    
+    current = index;
+    
+    // Start timing for new question
+    if (!monitoring.questionStartTimes[current]) {
+        monitoring.questionStartTimes[current] = Date.now();
+    }
+    
+    startTimer();
+    const q = questions[current];
+    document.getElementById("question").innerText = `${current+1}. ${q.q}`;
+    const optDiv = document.getElementById("options");
+    optDiv.innerHTML = "";
+    q.options.forEach((opt,i)=>{
+        const checked = answers[current]===i?"checked":""; 
+        optDiv.innerHTML += `<label><input type="radio" name="opt" value="${i}" ${checked} onchange="trackAnswerChange()"/> ${opt}</label>`;
+    });
+    document.getElementById("explanation").style.display = "none";
+    updateProgress();
+    updateQuestionNumbers();
+    updateMonitoringDisplay();
+}
+
+function trackAnswerChange() {
+    const selected = document.querySelector('input[name="opt"]:checked');
+    if (selected) {
+        const newAnswer = Number(selected.value);
+        if (monitoring.previousAnswers[current] !== null && monitoring.previousAnswers[current] !== newAnswer) {
+            monitoring.answerChanges++;
+            updateMonitoringDisplay();
+        }
+        monitoring.previousAnswers[current] = newAnswer;
+    }
+}
+
+function checkAnswer() {
+    const selected = document.querySelector('input[name="opt"]:checked');
+    if(!selected) return alert("Lütfen bir şık seçin!");
+    let ans = Number(selected.value);
+    const q = questions[current];
+    const expDiv = document.getElementById("explanation");
+    if(ans===q.correct){
+        expDiv.style.background="#2ecc71";
+        expDiv.innerText = "Doğru! " + q.explanation;
+    } else {
+        expDiv.style.background="#e74c3c";
+        expDiv.innerText = "Yanlış! " + q.explanation;
+    }
+    expDiv.style.display="block";
+    answers[current] = ans;
+    updateMonitoringDisplay();
+}
+
+function nextQuestion() { saveAnswer(); if(current < questions.length-1){ loadQuestion(current+1); } else { showResult(); } }
+function prevQuestion() { saveAnswer(); if(current > 0){ loadQuestion(current - 1); } }
+function saveAnswer() { 
+    const selected = document.querySelector('input[name="opt"]:checked'); 
+    if (selected) {
+        const newAnswer = Number(selected.value);
+        if (answers[current] !== null && answers[current] !== newAnswer) {
+            monitoring.answerChanges++;
+        }
+        answers[current] = newAnswer;
+    }
+    updateMonitoringDisplay();
+}
+function confirmFinish() { if(confirm("Sınavı bitirmek istediğinize emin misiniz?")) finishExam(); }
+function finishExam() { saveAnswer(); showResult(); }
+
+function showResult() {
+    clearInterval(timer);
+    clearInterval(monitoring.intervalTimer);
+    document.getElementById("examStatus").textContent = "Tamamlandı";
+    document.getElementById("quiz").style.display="none";
+    document.getElementById("questionNumbers").style.display="none";
+    document.getElementById("progress").style.display="none";
+
+    let correct=0,wrong=0,empty=0;
+    answers.forEach((a,i)=>{
+        if(a===null) empty++;
+        else if(a===questions[i].correct) correct++;
+        else wrong++;
+    });
+
+    let netCorrect = correct - Math.floor(wrong/3);
+    if(netCorrect<0) netCorrect=0;
+    let score = Math.round((netCorrect/50)*100);
+
+    // Monitoring Summary
+    const totalMins = Math.floor(monitoring.totalElapsedTime / 60);
+    const totalSecs = monitoring.totalElapsedTime % 60;
+    const avgTimePerQ = Math.floor(monitoring.totalElapsedTime / 50);
+    
+    let monitoringSummary = `
+    <div style="background: #f8f9fa; padding: 20px; border-radius: 10px; margin: 20px 0; text-align: left;">
+        <h3 style="color: #1e3c72; margin-top: 0;">📊 Sınav İstatistikleri</h3>
+        <p><strong>Toplam Süre:</strong> ${totalMins} dakika ${totalSecs} saniye</p>
+        <p><strong>Soru Başına Ortalama:</strong> ${avgTimePerQ} saniye</p>
+        <p><strong>Cevap Değiştirme:</strong> ${monitoring.answerChanges} kez</p>
+        <p><strong>Sekme Değiştirme:</strong> ${monitoring.tabSwitches} kez ${monitoring.tabSwitches >= 3 ? '<span style="color: #e74c3c;">(⚠️ Yüksek)</span>' : ''}</p>
+        <p><strong>Tam Ekran Kullanımı:</strong> ${monitoring.isFullscreen ? '✅ Evet' : '❌ Hayır'}</p>
+    </div>`;
+
+    let summaryHTML = monitoringSummary + `<div class="score-box">
+        ✅ Doğru: ${correct} | ❌ Yanlış: ${wrong} | ⚪ Boş: ${empty} | 🟢 Net: ${netCorrect}
+        <div class="score">PUAN: ${score}</div>
+    </div>`;
+
+    let tableHTML = `<table>
+    <tr><th>Soru No</th><th>Senin Cevabın</th><th>Doğru Cevap</th><th>Durum</th><th>Açıklama</th></tr>`;
+    questions.forEach((q,i)=>{
+        let ans = answers[i];
+        let userAnswer = ans!==null? q.options[ans] : "-";
+        let correctAnswer = q.options[q.correct];
+        let statusClass="", statusText="";
+        if(ans===null){ statusClass="empty"; statusText="Boş"; }
+        else if(ans===q.correct){ statusClass="correct"; statusText="Doğru"; }
+        else { statusClass="wrong"; statusText="Yanlış"; }
+
+        tableHTML += `<tr>
+        <td>${i+1}</td>
+        <td>${userAnswer}</td>
+        <td>${correctAnswer}</td>
+        <td class="${statusClass}">${statusText}</td>
+        <td>${q.explanation}</td>
+        </tr>`;
+    });
+    tableHTML += `</table>`;
+    document.getElementById("result").innerHTML = summaryHTML + tableHTML;
+}
+
+function createQuestionNumbers() {
+    const container = document.getElementById("questionNumbers");
+    container.innerHTML="";
+    questions.forEach((_,i)=>{
+        const btn=document.createElement("button");
+        btn.innerText=i+1;
+        btn.onclick=()=>loadQuestion(i);
+        container.appendChild(btn);
+    });
+}
+
+function updateQuestionNumbers() {
+    const buttons=document.querySelectorAll(".question-numbers button");
+    buttons.forEach((btn,i)=>{
+        btn.className="";
+        if(i===current) btn.classList.add("current");
+    });
+}
+
+function updateProgress() { const progress=document.getElementById("progress"); progress.style.width = `${((current+1)/questions.length)*100}%`; }
+</script>
+
+</body>
+</html>
